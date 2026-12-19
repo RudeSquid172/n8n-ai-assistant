@@ -68,3 +68,14 @@ Setup
 Project Purpose
 
 This project was developed to build practical experience in AI agents, workflow automation, API integrations, task delegation and human-in-the-loop processes.
+
+## Workflow Screenshots
+
+### 1. Complete Workflow Overview
+![Workflow Overview](01-workflow-overview.png)
+
+### 2. Main AI Agent
+![Main AI Agent](02-main-ai-agent.png)
+
+### 3. Email Management and Human Approval
+![Email Management and Human Approval](03-email-human-approval.png)
