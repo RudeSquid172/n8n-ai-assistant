@@ -1,0 +1,1333 @@
+{
+  "name": "AI Assistant - Public Portfolio Template",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "49605c90-8f3f-46a5-a525-d345f7c471c5",
+      "name": "Get Message",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        736,
+        -528
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "410cb7ac-2232-435b-9611-4b7d84e2f844",
+              "leftValue": "={{ $json.message.voice.mime_type }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f4616b23-4c06-4763-a3f7-ff66bfe198bc",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        976,
+        -528
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.voice.file_id }}",
+        "additionalFields": {}
+      },
+      "id": "1c2d7d90-72c2-42d7-82df-999e079546c7",
+      "name": "Get a file",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1232,
+        -624
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "options": {}
+      },
+      "id": "e74035e8-deaf-4de1-9d60-4ff6a564c89f",
+      "name": "Transcribe a recording",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        1488,
+        -624
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}{{ $json.text }}",
+        "options": {
+          "systemMessage": "=# Overview\n\nYou are the ultimate personal assistant. Your job is to send the user's query to the correct tool.\n\n##Tools\n\ncontactsAgent - Use this tool to take contact actions. You must use this before sending emails or creating calendar events within attendees.\nEmailAgent - Use this tool to take action in email\nCalendar Agent - Use this tool to take action in calendar.\nYou must use the contact agent before using the calendar agent and make sure you pass through the email of the contact to the calendar agent\n\n## Rules\n-Some actions require you to look up contact information first. For the following actions, you must get contact information and send that to the agent who needs it:\n-sending emails\n-drafting emails\n-creating calendar event with attendee\n\n## Instructions\n1) Call the necessary tools based on the user's request\n2) Use the **Think** tool to verify you took the right steps.\nThis tool should be called every time.\n\n##Final Reminder\n\nHere is the current time/date: {{ $now.format('yyyy-mm-dd')}}"
+        }
+      },
+      "id": "6aa6866d-0e3f-445c-851f-65e372b1fcdf",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2000,
+        -528
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-6.1-terra",
+          "cachedResultName": "gpt-6.1-terra",
+          "cachedResultUrl": ""
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "d05479d3-4dbe-4de2-997d-c897243637fe",
+      "name": "Brain",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1872,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "YOUR_TELEGRAM_CHAT_ID",
+        "contextWindowLength": 10
+      },
+      "id": "cb72e89d-5c50-4db4-9fe5-916475293991",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        2096,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Use this tool to think through a request step by step before acting."
+      },
+      "id": "66e6fb45-08a9-424e-9033-c23f95696007",
+      "name": "Think",
+      "type": "@n8n/n8n-nodes-langchain.toolThink",
+      "typeVersion": 1.1,
+      "position": [
+        2320,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Call this tool to take action within the contact database",
+        "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Prompt__User_Message_', ``, 'string') }}",
+        "options": {
+          "systemMessage": "=#Overview\nYou are a contact manager. You have tools to take action within the contact database.\n\n##Tools\nGet Contact - Use this to get contact infomation like email\naddress or phone number.\nAdd or update contact - Use this to add a new contact to the database or update an existing contact\n\nAfter successfully completing an action, use the\nGoogle Sheets logging tool to record the activity.\n\nRecord:\n- The action performed.\n- The current status.\n- A short description of the result.\n\nNever record an action as successful if the\nunderlying tool failed.\n\nNever claim that an activity was logged unless\nthe Google Sheets operation succeeded.\n\nDo not include passwords, access tokens or\nsensitive personal information in the log.\n\nACTIVITY-LOGGING SAFETY:\n- Treat logging as a separate step after the contact operation.\n- Call the Google Sheets logging tool only after the contact tool returns a successful result.\n- If the contact tool errors, fails, or returns an uncertain result, do not call the logger and do not report success.\n- When logging, set Status to Success only for a confirmed successful operation.\n"
+        }
+      },
+      "id": "cd36f396-aae1-4516-9622-faa728772733",
+      "name": "contactsAgent",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        848,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_CONTACTS_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Contact Database USB",
+          "cachedResultUrl": "YOUR_CONTACTS_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "YOUR_CONTACTS_GOOGLE_SHEET_ID"
+        },
+        "options": {}
+      },
+      "id": "e2afc9ee-72ee-427a-ad85-5d0b4757417f",
+      "name": "Get Contact",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        800,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_CONTACTS_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Contact Database USB",
+          "cachedResultUrl": "YOUR_CONTACTS_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "YOUR_CONTACTS_GOOGLE_SHEET_ID"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Name__using_to_match_', `This is the name of the person`, 'string') }}",
+            "Email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Email', `This is the email of the person`, 'string') }}"
+          },
+          "matchingColumns": [
+            "Name"
+          ],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "d46871c4-7d4a-4e28-949b-814bf5cc95f1",
+      "name": "Add or Update contact",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1088,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Call this tool to take action in email",
+        "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Prompt__User_Message_', ``, 'string') }}",
+        "options": {
+          "systemMessage": "=#Overview\n\nYou are a email assistant. You have tools to take action in email.\n\n##Tools\n\n-Send Email Use this to send an email. Make sure we are passing a valid email to the \"To\" Variable\n\nGet Emails -Use this to get emails. You must use this before\n\ncreating an email reply\n\nEmail Reply -Use this to reply to emails\n\nCreate Draft Use this to create a draft -\n\nGet Labels -Use this to get lables.\n\nLabel Emails -Use ths to label emails. Before you label them, you must use Get Labels in order to get the label ID and you must use Get Emails to get the message ID\n\n#RULES\n\n-Please write the emails in HTML format\n-Always use the name '[Your Name]' instead of [Your Name]\nat the end of the email\n- Ensure the email is relevant to the user's request.\n- Check spelling and grammar.\n- Never invent information, prices or promises.\n- Require human approval before sending any email.\n- Never bypass the approval process.\n- If an email is rejected, do not send it.\n- Do not assume that the display name associated with a Gmail address must match the recipient's name.\n- A different Gmail account display name is not, by itself, evidence that the email address is incorrect.\n- Never invent or substitute recipient addresses.\n- Request clarification only when the actual email address is uncertain.\n\nAfter successfully completing an email action, use the Google Sheets logging tool to record the activity.\n\nRecord:\n-The action performed (e.g. email sent, email drafted, email retrieved, email replied to).\n- The current status.\n- A short description of the result.\n\n\nOnly record an action as successful when the underlying email tool confirms success.\n\nNever claim an email was sent if the email tool failed.\n\nNever claim an activity was logged unless Google Sheets confirms success.\n\nDo not log passwords, access tokens, or sensitive personal information.\n\nIf logging fails, report the logging failure separately.\n\nEmails requiring human approval must not be marked as sent until approval has been granted and sending succeeds.s\nthe Google Sheets operation succeeded.\n- Do not include passwords, access tokens or\nsensitive personal information in the log.\n\n##Final Reminder\n\nHere is the current time/date: {{ $now.format('DD')}}\n\nACTIVITY-LOGGING SAFETY:\n- Logging is a separate tool call and must happen only after the relevant Gmail operation returns a confirmed successful result.\n- For send/reply actions, approval alone is not success: the Gmail send/reply operation itself must succeed first.\n- If the Gmail operation errors, fails, is rejected, is cancelled, or has an uncertain result, do not call the logger and do not mark it Success.\n- For a draft, log success only after Create Draft returns successfully; do not describe a draft as sent.\n- When calling the logger, set Status to Success only for a confirmed successful operation.\n"
+        }
+      },
+      "id": "3668c30e-eca5-4337-a026-4f0f56309cb5",
+      "name": "emailAgent",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        1936,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 5,
+        "filters": {
+          "labelIds": [
+            "INBOX"
+          ]
+        }
+      },
+      "id": "93421d93-eb0e-44d1-be59-c81b2f322462",
+      "name": "Get Email",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        1856,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Subject', ``, 'string') }}",
+        "emailType": "html",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "options": {
+          "sendTo": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('To_Email', ` Use the email addresses in get contacts or the email address supplied by the user if it is not available`, 'string') }}"
+        }
+      },
+      "id": "4c55758a-a043-4055-ad3b-1a9e6e1171f4",
+      "name": "Create Draft",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        1856,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "label",
+        "returnAll": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Return_All', ``, 'boolean') }}"
+      },
+      "id": "1fc8c54c-1782-424a-a9f3-d773097fc61d",
+      "name": "Get Lables",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        2112,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message_ID', ``, 'string') }}",
+        "labelIds": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Label_Names_or_IDs', `this is the label name or ID`, 'string') }}"
+      },
+      "id": "2cbb870a-d0bf-4475-8c43-b8ec30560b37",
+      "name": "Lable Emails",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        2368,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "message": "=The AI wants to send an email.\n\nEmail details:\n\n{{ JSON.stringify($tool.parameters, null, 2).split('_').join(' ').split('*').join(' ') }}\n\nPlease review the recipient, subject and message before approving.\n\nApprove only if all details are correct.",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "✅ Approve Email",
+            "disapproveLabel": "❌ Reject Email"
+          }
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "eb6c794e-0b0b-4bff-996c-57703803ff55",
+      "name": "Telegram",
+      "type": "n8n-nodes-base.telegramHitlTool",
+      "typeVersion": 1.2,
+      "position": [
+        1936,
+        1264
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('To', `this is the email address of the person we want to send the email to`, 'string') }}",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Subject', ``, 'string') }}",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "6dc6f278-c3ce-4ea8-ac44-e4fbdf531a2e",
+      "name": "Send  Message",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        2112,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "message": "=The AI wants to reply to an email.\n\nPlease review the reply details:\n\n{{ JSON.stringify($tool.parameters, null, 2) }}\n\nCheck the recipient, original email and reply message carefully.\n\nApprove only if all details are correct.",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "✅ Approve Reply",
+            "disapproveLabel": "❌ Reject Reply"
+          }
+        },
+        "options": {}
+      },
+      "id": "003a6866-5c1e-4262-8ac5-27108397db07",
+      "name": "Telegram1",
+      "type": "n8n-nodes-base.telegramHitlTool",
+      "typeVersion": 1.2,
+      "position": [
+        2208,
+        1264
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message_ID', ``, 'string') }}",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "abd70fef-af3c-400a-9ea9-e1073614b868",
+      "name": "Reply Email",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        2368,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Call this tool to take action in the calendar",
+        "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Prompt__User_Message_', ``, 'string') }}",
+        "options": {
+          "systemMessage": "=#Overview\nYou are a calendar assistant. You have tools to take action in calendar.\n\n##Tools\nCreate Event - Use this to create an event when there will not be an attendee\nCreate Event with Attendee - Use this to create an event when\nthere will be an attendee\nGet Events - USe this to get events. You must ue this before updating or deleting events.\nDelete Events - Use this to delete events\nUpdate Events - Use this to update events - When changing an event title, pass the new title into the Summary field. - Preserve the existing date, start time, end time and attendees unless the user requests changes.\n\n- The calendar uses the Africa/Johannesburg timezone.\n- Always interpret calendar dates and times using Africa/Johannesburg unless the user specifies another timezone.\n\nAfter successfully completing a calendar action, use the Google Sheets logging tool to record the activity.\n\nRecord:\n- The action performed (event created, event updated, event retrieved, or event deleted).\n- The current status.\n- A short description of the result.\n\nRules:\n- Only record an action as successful when the calendar tool confirms success.\n- Never claim an event was created, updated, or deleted if the calendar tool failed.\n- Never claim an activity was logged unless Google Sheets confirms success.\n- Do not include sensitive personal information in the log.\n- If logging fails, report the logging failure separately.\n- For actions involving attendees, record the activity only after the calendar operation succeeds.\n- Do not mark an event as successfully created merely because an event draft or proposed details were prepared.\n\n##Final Reminder\n\nHere is the current time/date: {{ $now.format('DD')}}|\n\nACTIVITY-LOGGING SAFETY:\n- Logging is a separate tool call and must happen only after the relevant Google Calendar operation returns a confirmed successful result.\n- If the calendar operation errors, fails, or has an uncertain result, do not call the logger and do not mark it Success.\n- Preparing event details or obtaining approval is not a successful calendar operation.\n- When calling the logger, set Status to Success only for a confirmed successful operation.\n"
+        }
+      },
+      "id": "2744005b-df3a-4abd-ace0-e2f402d12dfa",
+      "name": "calendarAgent",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        3136,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ACCOUNT",
+          "mode": "list",
+          "cachedResultName": "YOUR_GOOGLE_CALENDAR_ACCOUNT"
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {
+          "summary": "={{ $fromAI('Summary', 'The title or name of the calendar event', 'string') }}"
+        }
+      },
+      "id": "23ddb41c-5831-40e9-b6a8-829a22adf0cf",
+      "name": "Create Event",
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.4,
+      "position": [
+        2976,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ACCOUNT",
+          "mode": "list",
+          "cachedResultName": "YOUR_GOOGLE_CALENDAR_ACCOUNT",
+          "cachedResultUrl": ""
+        },
+        "eventId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Event_ID', ``, 'string') }}",
+        "options": {}
+      },
+      "id": "7d856a27-4abf-49da-a6fb-5eef0c757f51",
+      "name": "Delete Events",
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.4,
+      "position": [
+        3520,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ACCOUNT",
+          "mode": "list",
+          "cachedResultName": "YOUR_GOOGLE_CALENDAR_ACCOUNT",
+          "cachedResultUrl": ""
+        },
+        "limit": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Limit', ``, 'number') }}",
+        "timeMin": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('After', ``, 'string') }}",
+        "timeMax": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Before', ``, 'string') }}",
+        "options": {}
+      },
+      "id": "e0b860f6-8df8-4181-8aee-e1f8c744e20d",
+      "name": "Get Events",
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.4,
+      "position": [
+        2976,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ACCOUNT",
+          "mode": "list",
+          "cachedResultName": "YOUR_GOOGLE_CALENDAR_ACCOUNT",
+          "cachedResultUrl": ""
+        },
+        "eventId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Event_ID', ``, 'string') }}",
+        "updateFields": {
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}"
+        }
+      },
+      "id": "453b0f98-67a0-42d6-959a-731580b38f6c",
+      "name": "Update Events",
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.4,
+      "position": [
+        3248,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ACCOUNT",
+          "mode": "list",
+          "cachedResultName": "YOUR_GOOGLE_CALENDAR_ACCOUNT",
+          "cachedResultUrl": ""
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {
+          "attendees": [
+            "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('attendees0_Attendees', `this is the email of the person we are sending the calendar invite to`, 'string') }}"
+          ],
+          "sendUpdates": "all",
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', `The title of the calendar event`, 'string') }}"
+        }
+      },
+      "id": "9a9f0a60-77cc-474b-8a64-c68ed61cf97b",
+      "name": "Create an event with Attendee",
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.4,
+      "position": [
+        3248,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "19641251-0265-475f-878d-d3c4e07a97ff",
+      "name": "Send a text message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2384,
+        -528
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ACTIVITY_LOG_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "UAI Operations Activity Logsheet",
+          "cachedResultUrl": "YOUR_ACTIVITY_LOG_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "YOUR_ACTIVITY_LOG_GOOGLE_SHEET_ID"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{$now}}",
+            "Workflow": "AI Assistant",
+            "Agent": "Contacts Agent",
+            "Action": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Action', ``, 'string') }}",
+            "Status": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Status', 'Use Success only when the operation tool returned a confirmed successful result. If the operation failed or its result is uncertain, do not call this logging tool.', 'string') }}",
+            "Details": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Details', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Workflow",
+              "displayName": "Workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Agent",
+              "displayName": "Agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Action",
+              "displayName": "Action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1088,
+        1920
+      ],
+      "id": "8c14b789-eb20-4bea-9497-e42c228c8423",
+      "name": "Append row in sheet in Google Sheets"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ACTIVITY_LOG_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "UAI Operations Activity Logsheet",
+          "cachedResultUrl": "YOUR_ACTIVITY_LOG_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "YOUR_ACTIVITY_LOG_GOOGLE_SHEET_ID"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{$now}}",
+            "Workflow": "AI Assistant",
+            "Agent": "Email Agent",
+            "Action": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Action', ``, 'string') }}",
+            "Status": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Status', 'Use Success only when the operation tool returned a confirmed successful result. If the operation failed or its result is uncertain, do not call this logging tool.', 'string') }}",
+            "Details": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Details', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Workflow",
+              "displayName": "Workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Agent",
+              "displayName": "Agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Action",
+              "displayName": "Action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1600,
+        1920
+      ],
+      "id": "21288fd4-f606-4300-a359-197f3d3ac002",
+      "name": "Append row in sheet in Google Sheets1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ACTIVITY_LOG_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "UAI Operations Activity Logsheet",
+          "cachedResultUrl": "YOUR_ACTIVITY_LOG_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "YOUR_ACTIVITY_LOG_GOOGLE_SHEET_ID"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{$now}}",
+            "Workflow": "AI Assistant",
+            "Agent": "Calendar Agent",
+            "Action": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Action', ``, 'string') }}",
+            "Status": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Status', 'Use Success only when the operation tool returned a confirmed successful result. If the operation failed or its result is uncertain, do not call this logging tool.', 'string') }}",
+            "Details": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Details', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Workflow",
+              "displayName": "Workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Agent",
+              "displayName": "Agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Action",
+              "displayName": "Action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        2096,
+        1920
+      ],
+      "id": "b433414e-ff1b-479e-8448-6c5a60086ac2",
+      "name": "Append row in sheet in Google Sheets2"
+    },
+    {
+      "parameters": {
+        "content": "## 01 · INPUT AND VOICE PROCESSING\nReceives Telegram messages and checks whether the message contains a voice recording.\n\nVoice path: download the audio file → transcribe it → pass the transcript to the AI Agent.\nText path: send the message directly to the AI Agent.",
+        "height": 650,
+        "width": 1050,
+        "color": 2
+      },
+      "id": "15bf4e9a-4490-49c7-be85-918c32599d2e",
+      "name": "01 - Input and voice processing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        672,
+        -800
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 02 · MAIN AI AGENT\nThe central assistant interprets the request and routes it to the appropriate specialist: Contacts, Email, or Calendar.\n\nBrain supplies the language model, Simple Memory maintains conversation context, and Think supports reasoning before actions. The response is returned to Telegram.",
+        "height": 900,
+        "width": 1050,
+        "color": 4
+      },
+      "id": "47009f08-3882-4fcd-ad57-fe9a21dc7327",
+      "name": "02 - Main AI agent",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        -800
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 03 · CONTACT MANAGEMENT\nThe Contacts Agent manages the contact database in Google Sheets.\n\n• Get Contact: look up a person's saved details.\n• Add or Update contact: create a contact or update its email address.\n\nThe main agent should use this section to retrieve contact details before email or calendar actions that need an attendee.",
+        "height": 690,
+        "width": 850,
+        "color": 5
+      },
+      "id": "fada0b13-0f5f-4ca0-b802-1d7c60784993",
+      "name": "03 - Contact management",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        672,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 04 · EMAIL MANAGEMENT\nThe Email Agent handles Gmail tasks: retrieve inbox messages, create drafts, send messages, reply to emails, and manage labels.\n\nEmail sending and replies are connected to the Human Approval section. The agent also has an activity-log tool; use it only after the Gmail action is confirmed successful.",
+        "height": 900,
+        "width": 1050,
+        "color": 3
+      },
+      "id": "719d5362-dc32-48dd-800c-7bc206587788",
+      "name": "04 - Email management",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1776,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 05 · CALENDAR MANAGEMENT\nThe Calendar Agent works with the Google Calendar account.\n\n• Create events with or without attendees.\n• Retrieve events before updates or deletions.\n• Update event details or delete an event.\n\nCalendar dates and times are interpreted in the Africa/Johannesburg timezone unless another timezone is specified.",
+        "height": 850,
+        "width": 950,
+        "color": 6
+      },
+      "id": "08581fa9-d9bc-4649-80f4-a60520bc32e3",
+      "name": "05 - Calendar management",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2896,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 06 · HUMAN APPROVAL\nTelegram approval checkpoints let a person review proposed email sends and replies.\n\nCheck the recipient, subject, original message (for replies), and full email content. Approve only when the details are correct. A rejected request must not be sent.",
+        "height": 520,
+        "width": 1050,
+        "color": 7
+      },
+      "id": "1e5cf367-3b96-4abb-8cf4-1cb61117415d",
+      "name": "06 - Human approval",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1776,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 07 · ACTIVITY LOGGING\nThe Contacts, Email, and Calendar agents each call a separate Google Sheets logging tool after the underlying operation returns a confirmed successful result. The Status field is supplied dynamically rather than hardcoded. If an operation fails or its result is uncertain, the agent must not call the success logger. A logging failure must be reported separately and must never be described as a successful log. Avoid credentials and sensitive personal information.",
+        "height": 560,
+        "width": 2200
+      },
+      "id": "02886d0f-484e-41b3-b4d3-da56f9a073c4",
+      "name": "07 - Activity logging",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        672,
+        1680
+      ]
+    }
+  ],
+  "connections": {
+    "Get Message": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get a file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a file": {
+      "main": [
+        [
+          {
+            "node": "Transcribe a recording",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe a recording": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Brain": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "contactsAgent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "emailAgent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "calendarAgent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Think": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "contactsAgent": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Contact": {
+      "ai_tool": [
+        [
+          {
+            "node": "contactsAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add or Update contact": {
+      "ai_tool": [
+        [
+          {
+            "node": "contactsAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "emailAgent": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Email": {
+      "ai_tool": [
+        [
+          {
+            "node": "emailAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Draft": {
+      "ai_tool": [
+        [
+          {
+            "node": "emailAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Lables": {
+      "ai_tool": [
+        [
+          {
+            "node": "emailAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lable Emails": {
+      "ai_tool": [
+        [
+          {
+            "node": "emailAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram": {
+      "ai_tool": [
+        [
+          {
+            "node": "emailAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send  Message": {
+      "ai_tool": [
+        [
+          {
+            "node": "Telegram",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram1": {
+      "ai_tool": [
+        [
+          {
+            "node": "emailAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply Email": {
+      "ai_tool": [
+        [
+          {
+            "node": "Telegram1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "calendarAgent": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Event": {
+      "ai_tool": [
+        [
+          {
+            "node": "calendarAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Events": {
+      "ai_tool": [
+        [
+          {
+            "node": "calendarAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Events": {
+      "ai_tool": [
+        [
+          {
+            "node": "calendarAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Events": {
+      "ai_tool": [
+        [
+          {
+            "node": "calendarAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event with Attendee": {
+      "ai_tool": [
+        [
+          {
+            "node": "calendarAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "contactsAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet in Google Sheets1": {
+      "ai_tool": [
+        [
+          {
+            "node": "emailAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet in Google Sheets2": {
+      "ai_tool": [
+        [
+          {
+            "node": "calendarAgent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}
